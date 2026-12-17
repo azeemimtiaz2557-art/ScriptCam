@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaRecorder
 import android.provider.MediaStore
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.ExperimentalAudioApi
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -36,6 +38,7 @@ fun hasPermission(context: Context, permission: String): Boolean =
  * Shows the live back-camera preview and binds a video capture use case.
  * [onCaptureReady] is called once the camera is bound and recording can start.
  */
+@OptIn(ExperimentalAudioApi::class)
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
@@ -57,6 +60,8 @@ fun CameraPreview(
 
             val recorder = Recorder.Builder()
                 .setQualitySelector(QualitySelector.from(Quality.HD))
+                // Voice source: phone's built-in noise suppression and voice clean-up.
+                .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                 .build()
             val capture = VideoCapture.withOutput(recorder)
 
