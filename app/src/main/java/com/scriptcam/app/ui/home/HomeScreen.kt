@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -134,7 +133,7 @@ private fun HeroCard(palette: ScriptCamPalette, onStartRecording: () -> Unit) {
             .padding(24.dp),
     ) {
         // Decorative lens rings, drawn first so they sit behind the content.
-        Canvas(modifier = Modifier.matchParentSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 color = palette.accent.copy(alpha = 0.12f),
                 radius = size.minDimension * 0.5f,
