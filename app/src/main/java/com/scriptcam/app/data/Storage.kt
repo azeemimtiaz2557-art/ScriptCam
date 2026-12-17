@@ -68,6 +68,7 @@ object PrefKeys {
     const val FONT = "default_font_index"
     const val FHD = "video_full_hd"
     const val TEXT_COLOR = "default_text_color"
+    const val ONBOARDED = "onboarding_done"
 }
 
 /** Saved settings that stay between app launches. */

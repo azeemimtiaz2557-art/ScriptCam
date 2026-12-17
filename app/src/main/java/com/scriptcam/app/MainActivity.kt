@@ -60,6 +60,7 @@ import com.scriptcam.app.ui.library.LibraryScreen
 import com.scriptcam.app.ui.library.SavedVideo
 import com.scriptcam.app.ui.library.queryVideos
 import com.scriptcam.app.ui.splash.SplashScreen
+import com.scriptcam.app.ui.onboarding.OnboardingScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
@@ -121,6 +122,7 @@ private fun ScriptCamApp() {
 
     // Splash screen is shown for a moment when the app opens.
     var splashDone by remember { mutableStateOf(false) }
+    var onboardingDone by remember { mutableStateOf(AppPrefs.bool(context, PrefKeys.ONBOARDED, false)) }
     LaunchedEffect(Unit) {
         delay(1200)
         splashDone = true
@@ -168,7 +170,7 @@ private fun ScriptCamApp() {
             containerColor = palette.background,
             bottomBar = {
                 // The recording studio is full-screen, so the navigation bar is hidden there.
-                if (splashDone && destination != Destination.RECORD) {
+                if (splashDone && onboardingDone && destination != Destination.RECORD) {
                     FloatingNavigation(
                         selected = destination,
                         palette = palette,
@@ -183,6 +185,14 @@ private fun ScriptCamApp() {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (!splashDone) {
                     SplashScreen(palette)
+                } else if (!onboardingDone) {
+                    OnboardingScreen(
+                        palette = palette,
+                        onDone = {
+                            AppPrefs.setBool(context, PrefKeys.ONBOARDED, true)
+                            onboardingDone = true
+                        },
+                    )
                 } else when (destination) {
                     Destination.HOME -> HomeScreen(
                         palette = palette,
