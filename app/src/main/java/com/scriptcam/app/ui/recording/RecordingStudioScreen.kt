@@ -120,8 +120,14 @@ fun RecordingStudioScreen(
 
     // Teleprompter scroll loop. Restarts when speed or running state changes.
     LaunchedEffect(scrolling, speedIndex) {
+        var pendingPixels = 0f
         while (scrolling) {
-            scrollState.scrollBy(speed * 0.9f)
+            pendingPixels += speed * 0.9f
+            val whole = pendingPixels.toInt()
+            if (whole > 0) {
+                pendingPixels -= whole
+                scrollState.scrollTo((scrollState.value + whole).coerceAtMost(scrollState.maxValue))
+            }
             delay(16)
         }
     }
