@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val FontSteps = listOf(16, 20, 26, 32)
-private val SpeedSteps = listOf(0.5f, 1f, 1.5f, 2f)
+private val SpeedSteps = listOf(0.5f, 1f, 1.5f, 2f, 3f, 4f)
 
 /**
  * Recording studio: live camera, teleprompter with scroll, speed and font size,
