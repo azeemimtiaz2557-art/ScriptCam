@@ -8,18 +8,25 @@ import android.provider.MediaStore
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,7 +47,7 @@ data class SavedVideo(
     val durationMs: Long,
 )
 
-/** Finds the videos this app saved (file names start with ScriptCam_). */
+/** Finds the videos this app saved (file names start with ScriptCam_), newest first. */
 fun queryVideos(context: Context): List<SavedVideo> {
     val projection = arrayOf(
         MediaStore.Video.Media._ID,
@@ -80,7 +87,8 @@ fun queryVideos(context: Context): List<SavedVideo> {
 @Composable
 fun LibraryScreen(palette: ScriptCamPalette) {
     val context = LocalContext.current
-    val videos by produceState(initialValue = emptyList<SavedVideo>(), context) {
+    var version by remember { mutableIntStateOf(0) }
+    val videos by produceState(initialValue = emptyList<SavedVideo>(), context, version) {
         value = withContext(Dispatchers.IO) { queryVideos(context) }
     }
 
@@ -109,12 +117,25 @@ fun LibraryScreen(palette: ScriptCamPalette) {
                         palette = palette,
                         onClick = { playVideo(context, video.uri) },
                         trailing = {
-                            Icon(
-                                Icons.Default.Share,
-                                contentDescription = "Share video",
-                                tint = palette.accent,
-                                modifier = Modifier.clickable { shareVideo(context, video.uri) },
-                            )
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Share,
+                                    contentDescription = "Share video",
+                                    tint = palette.accent,
+                                    modifier = Modifier.clickable { shareVideo(context, video.uri) },
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Delete video",
+                                    tint = palette.muted,
+                                    modifier = Modifier.clickable {
+                                        // The app created this file, so Android lets it delete without a prompt.
+                                        runCatching { context.contentResolver.delete(video.uri, null, null) }
+                                        version++
+                                    },
+                                )
+                            }
                         },
                     )
                 }
@@ -123,11 +144,11 @@ fun LibraryScreen(palette: ScriptCamPalette) {
     }
 }
 
-private fun playVideo(context: Context, uri: Uri) {
+fun playVideo(context: Context, uri: Uri) {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, "video/mp4")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(intent)
+    runCatching { context.startActivity(intent) }
 }
 
 private fun shareVideo(context: Context, uri: Uri) {
@@ -135,13 +156,13 @@ private fun shareVideo(context: Context, uri: Uri) {
         .setType("video/mp4")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(intent, "Video share karein"))
+    runCatching { context.startActivity(Intent.createChooser(intent, "Video share karein")) }
 }
 
 private fun formatDate(seconds: Long): String =
     SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(seconds * 1000))
 
-private fun formatDuration(ms: Long): String {
+fun formatDuration(ms: Long): String {
     val total = (ms / 1000).toInt()
     return "%02d:%02d".format(total / 60, total % 60)
 }

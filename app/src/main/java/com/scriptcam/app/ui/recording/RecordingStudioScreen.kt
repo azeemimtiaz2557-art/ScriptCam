@@ -112,6 +112,7 @@ fun RecordingStudioScreen(
     var scrolling by remember { mutableStateOf(false) }
     var speedIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.SPEED, 1)) }
     var fontIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.FONT, 1)) }
+    var countdown by remember { mutableIntStateOf(0) }
     val textColorIndex = AppPrefs.int(context, PrefKeys.TEXT_COLOR, 0)
     val quality = if (AppPrefs.bool(context, PrefKeys.FHD, false)) Quality.FHD else Quality.HD
 
@@ -141,12 +142,10 @@ fun RecordingStudioScreen(
         }
     }
 
-    val onToggleRecord: () -> Unit = {
-        val current = activeRecording
+    // Starts the recording right away (called when the countdown finishes).
+    val startNow: () -> Unit = {
         val capture = captureState
-        if (current != null) {
-            current.stop()
-        } else if (capture != null) {
+        if (capture != null) {
             statusText = null
             elapsedSeconds = 0
             isPaused = false
@@ -160,6 +159,25 @@ fun RecordingStudioScreen(
             scrolling = true
         } else {
             statusText = "Camera abhi ready nahi hai"
+        }
+    }
+
+    // Counts down 3, 2, 1 before recording starts.
+    LaunchedEffect(countdown) {
+        if (countdown > 0) {
+            delay(1000)
+            countdown -= 1
+            if (countdown == 0) startNow()
+        }
+    }
+
+    val onToggleRecord: () -> Unit = {
+        val current = activeRecording
+        when {
+            current != null -> current.stop()
+            countdown > 0 -> countdown = 0
+            captureState == null -> statusText = "Camera abhi ready nahi hai"
+            else -> countdown = 3
         }
     }
 
@@ -249,6 +267,16 @@ fun RecordingStudioScreen(
                     .padding(top = 110.dp)
                     .glassSurface(palette, RoundedCornerShape(16.dp))
                     .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+
+        if (countdown > 0) {
+            Text(
+                text = "$countdown",
+                color = palette.text,
+                fontSize = 120.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center),
             )
         }
 

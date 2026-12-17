@@ -50,6 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scriptcam.app.ui.components.GlassCircleButton
 import com.scriptcam.app.ui.components.glassSurface
+import com.scriptcam.app.data.Script
+import com.scriptcam.app.ui.library.SavedVideo
+import com.scriptcam.app.ui.library.formatDuration
+import com.scriptcam.app.ui.library.playVideo
+import com.scriptcam.app.ui.scripts.wordCount
+import androidx.compose.ui.platform.LocalContext
 import com.scriptcam.app.ui.theme.ScriptCamPalette
 
 @Composable
@@ -57,9 +63,12 @@ fun HomeScreen(
     palette: ScriptCamPalette,
     onStartRecording: () -> Unit,
     onNewScript: () -> Unit,
-    onAudioStudio: () -> Unit,
     onSettings: () -> Unit,
+    scripts: List<Script>,
+    recentVideos: List<SavedVideo>,
+    onOpenScript: (Script) -> Unit,
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -82,16 +91,35 @@ fun HomeScreen(
 
         HeroCard(palette, onStartRecording)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ShortcutChip("New Script", Icons.Default.NoteAdd, palette, onNewScript, Modifier.weight(1f))
-            ShortcutChip("Audio Studio", Icons.Default.GraphicEq, palette, onAudioStudio, Modifier.weight(1f))
-        }
+        ShortcutChip("New Script", Icons.Default.NoteAdd, palette, onNewScript, Modifier.fillMaxWidth())
 
         SectionTitle("My Scripts", palette)
-        ScriptRow("Motivational Speech", "267 words · about 1 min", palette)
+        if (scripts.isEmpty()) {
+            Text("Abhi koi script nahi. Naya script banayein.", color = palette.muted, fontSize = 13.sp)
+        } else {
+            scripts.take(3).forEach { script ->
+                ScriptRow(
+                    title = script.title.ifBlank { "Untitled" },
+                    meta = "${wordCount(script.body)} words",
+                    palette = palette,
+                    onClick = { onOpenScript(script) },
+                )
+            }
+        }
 
         SectionTitle("Recent Recordings", palette)
-        RecentRow("My First Video", "2.4 MB · Today", palette)
+        if (recentVideos.isEmpty()) {
+            Text("Abhi koi recording nahi.", color = palette.muted, fontSize = 13.sp)
+        } else {
+            recentVideos.take(3).forEach { video ->
+                RecentRow(
+                    title = video.name,
+                    meta = formatDuration(video.durationMs),
+                    palette = palette,
+                    onClick = { playVideo(context, video.uri) },
+                )
+            }
+        }
 
         // Keeps the last item clear of the floating navigation bar.
         Spacer(Modifier.height(96.dp))
@@ -221,8 +249,13 @@ private fun SectionTitle(title: String, palette: ScriptCamPalette) {
 }
 
 @Composable
-private fun ScriptRow(title: String, meta: String, palette: ScriptCamPalette) {
-    Column {
+private fun ScriptRow(
+    title: String,
+    meta: String,
+    palette: ScriptCamPalette,
+    onClick: () -> Unit = {},
+) {
+    Column(Modifier.clickable(onClick = onClick)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -250,11 +283,17 @@ private fun ScriptRow(title: String, meta: String, palette: ScriptCamPalette) {
 }
 
 @Composable
-private fun RecentRow(title: String, meta: String, palette: ScriptCamPalette) {
+private fun RecentRow(
+    title: String,
+    meta: String,
+    palette: ScriptCamPalette,
+    onClick: () -> Unit = {},
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp),
+            .height(72.dp)
+            .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

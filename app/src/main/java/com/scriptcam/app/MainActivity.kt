@@ -57,6 +57,14 @@ import com.scriptcam.app.ui.components.ContentRow
 import com.scriptcam.app.ui.components.glassSurface
 import com.scriptcam.app.ui.home.HomeScreen
 import com.scriptcam.app.ui.library.LibraryScreen
+import com.scriptcam.app.ui.library.SavedVideo
+import com.scriptcam.app.ui.library.queryVideos
+import com.scriptcam.app.ui.splash.SplashScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import com.scriptcam.app.ui.recording.RecordingStudioScreen
 import com.scriptcam.app.ui.scripts.ScriptEditor
 import com.scriptcam.app.ui.scripts.ScriptsScreen
@@ -106,6 +114,18 @@ private fun ScriptCamApp() {
 
     val selectedScript = scripts.firstOrNull { it.id == selectedScriptId }
 
+    // Recent recordings for Home. Reloads each time the user changes screen.
+    val recentVideos by produceState(initialValue = emptyList<SavedVideo>(), destination) {
+        value = withContext(Dispatchers.IO) { queryVideos(context) }
+    }
+
+    // Splash screen is shown for a moment when the app opens.
+    var splashDone by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1200)
+        splashDone = true
+    }
+
     // Saves the script being edited (or creates one) and returns it.
     fun saveScript(title: String, body: String): Script {
         val now = System.currentTimeMillis()
@@ -148,7 +168,7 @@ private fun ScriptCamApp() {
             containerColor = palette.background,
             bottomBar = {
                 // The recording studio is full-screen, so the navigation bar is hidden there.
-                if (destination != Destination.RECORD) {
+                if (splashDone && destination != Destination.RECORD) {
                     FloatingNavigation(
                         selected = destination,
                         palette = palette,
@@ -161,7 +181,9 @@ private fun ScriptCamApp() {
             },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                when (destination) {
+                if (!splashDone) {
+                    SplashScreen(palette)
+                } else when (destination) {
                     Destination.HOME -> HomeScreen(
                         palette = palette,
                         onStartRecording = { destination = Destination.RECORD },
@@ -170,8 +192,14 @@ private fun ScriptCamApp() {
                             editorOpen = true
                             destination = Destination.SCRIPTS
                         },
-                        onAudioStudio = {},
                         onSettings = { destination = Destination.SETTINGS },
+                        scripts = scripts,
+                        recentVideos = recentVideos,
+                        onOpenScript = {
+                            editingScript = it
+                            editorOpen = true
+                            destination = Destination.SCRIPTS
+                        },
                     )
                     Destination.SCRIPTS -> if (editorOpen) {
                         ScriptEditor(
