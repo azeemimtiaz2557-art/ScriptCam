@@ -1,0 +1,28 @@
+name: Inspect CameraX API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10'
+      - name: Resolve dependencies
+        run: gradle :app:compileDebugKotlin --no-daemon
+      - name: Dump CameraX audio API
+        run: |
+          JAR=$(find /home/runner/.gradle -name 'classes.jar' -path '*camera-video*' | head -1)
+          echo "JAR=$JAR"
+          mkdir -p /tmp/cv && cd /tmp/cv && unzip -o -q "$JAR"
+          echo "== PendingRecording =="; javap -cp . androidx.camera.video.PendingRecording || true
+          echo "== Recorder.Builder =="; javap -cp . 'androidx.camera.video.Recorder$Builder' || true
+          echo "== Recorder =="; javap -cp . androidx.camera.video.Recorder || true
+          echo "== AudioSettings / AudioConfig classes =="; find . -name '*Audio*.class' | sed 's|^\./||' | head -40
