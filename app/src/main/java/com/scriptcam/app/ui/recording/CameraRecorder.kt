@@ -43,6 +43,7 @@ fun hasPermission(context: Context, permission: String): Boolean =
 fun CameraPreview(
     modifier: Modifier = Modifier,
     useFront: Boolean,
+    quality: Quality = Quality.HD,
     onCaptureReady: (VideoCapture<Recorder>) -> Unit,
     onBindError: (String) -> Unit = {},
 ) {
@@ -50,7 +51,7 @@ fun CameraPreview(
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
-    DisposableEffect(lifecycleOwner, useFront) {
+    DisposableEffect(lifecycleOwner, useFront, quality) {
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         future.addListener({
@@ -61,7 +62,7 @@ fun CameraPreview(
                 preview.setSurfaceProvider(previewView.surfaceProvider)
 
                 val recorder = Recorder.Builder()
-                    .setQualitySelector(QualitySelector.from(Quality.HD))
+                    .setQualitySelector(QualitySelector.from(quality))
                     // Voice source: phone's built-in noise suppression and voice clean-up.
                     .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                     .build()

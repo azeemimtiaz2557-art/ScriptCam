@@ -15,6 +15,11 @@ data class Script(
 const val DEFAULT_SCRIPT_TEXT =
     "Dream bigger. Create better. With ScriptCam, your words come to life. Speak clearly and look at the lens."
 
+/** Teleprompter speed and font size choices, shared by Settings and the recording screen. */
+val SPEED_STEPS = listOf(0.5f, 1f, 1.5f, 2f, 3f, 4f)
+val FONT_STEPS = listOf(16, 20, 26, 32)
+val TEXT_COLOR_NAMES = listOf("Default", "Yellow", "Light Blue", "Green")
+
 /** Scripts are kept as a JSON file in the app's private storage. */
 object ScriptStore {
     private const val FILE_NAME = "scripts.json"
@@ -53,15 +58,42 @@ object ScriptStore {
     }
 }
 
-/** Small saved settings (theme choice), kept between app launches. */
+/** Keys for saved settings. */
+object PrefKeys {
+    const val THEME = "theme_choice"
+    const val FRONT = "default_front_camera"
+    const val MIC = "default_mic_on"
+    const val MIRROR = "default_mirror"
+    const val SPEED = "default_speed_index"
+    const val FONT = "default_font_index"
+    const val FHD = "video_full_hd"
+    const val TEXT_COLOR = "default_text_color"
+}
+
+/** Saved settings that stay between app launches. */
 object AppPrefs {
     private const val NAME = "scriptcam_prefs"
-    private const val KEY_THEME = "theme_choice"
 
-    fun themeChoice(context: Context): String =
-        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).getString(KEY_THEME, "SYSTEM") ?: "SYSTEM"
+    private fun prefs(context: Context) = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
-    fun saveThemeChoice(context: Context, value: String) {
-        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit().putString(KEY_THEME, value).apply()
+    fun bool(context: Context, key: String, default: Boolean): Boolean =
+        prefs(context).getBoolean(key, default)
+
+    fun setBool(context: Context, key: String, value: Boolean) {
+        prefs(context).edit().putBoolean(key, value).apply()
+    }
+
+    fun int(context: Context, key: String, default: Int): Int =
+        prefs(context).getInt(key, default)
+
+    fun setInt(context: Context, key: String, value: Int) {
+        prefs(context).edit().putInt(key, value).apply()
+    }
+
+    fun string(context: Context, key: String, default: String): String =
+        prefs(context).getString(key, default) ?: default
+
+    fun setString(context: Context, key: String, value: String) {
+        prefs(context).edit().putString(key, value).apply()
     }
 }

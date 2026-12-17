@@ -47,6 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scriptcam.app.data.AppPrefs
+import com.scriptcam.app.data.PrefKeys
+import com.scriptcam.app.ui.settings.SettingsScreen
+import com.scriptcam.app.ui.settings.ThemeChoice
 import com.scriptcam.app.data.DEFAULT_SCRIPT_TEXT
 import com.scriptcam.app.data.Script
 import com.scriptcam.app.data.ScriptStore
@@ -68,7 +71,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 
 private enum class Destination(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
@@ -84,7 +86,7 @@ private fun ScriptCamApp() {
 
     var themeChoice by remember {
         mutableStateOf(
-            runCatching { ThemeChoice.valueOf(AppPrefs.themeChoice(context)) }
+            runCatching { ThemeChoice.valueOf(AppPrefs.string(context, PrefKeys.THEME, "SYSTEM")) }
                 .getOrDefault(ThemeChoice.SYSTEM),
         )
     }
@@ -217,7 +219,7 @@ private fun ScriptCamApp() {
                         choice = themeChoice,
                         onChoice = {
                             themeChoice = it
-                            AppPrefs.saveThemeChoice(context, it.name)
+                            AppPrefs.setString(context, PrefKeys.THEME, it.name)
                         },
                     )
                 }
@@ -282,55 +284,6 @@ private fun NavItem(
             color = tint,
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        )
-    }
-}
-
-@Composable
-private fun SettingsScreen(
-    palette: ScriptCamPalette,
-    choice: ThemeChoice,
-    onChoice: (ThemeChoice) -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Text("Settings", color = palette.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Appearance", color = palette.muted, fontWeight = FontWeight.SemiBold)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .glassSurface(palette, RoundedCornerShape(22.dp))
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-        ) {
-            ThemeChoice.entries.forEach { item ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onChoice(item) }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = when (item) {
-                            ThemeChoice.SYSTEM -> "System Default"
-                            ThemeChoice.LIGHT -> "Light"
-                            ThemeChoice.DARK -> "Dark"
-                        },
-                        color = palette.text,
-                        modifier = Modifier.weight(1f),
-                    )
-                    RadioButton(selected = choice == item, onClick = { onChoice(item) })
-                }
-            }
-        }
-        Text(
-            "Theme choice app band hone ke baad bhi yaad rehti hai.",
-            color = palette.muted,
-            fontSize = 12.sp,
         )
     }
 }

@@ -62,9 +62,16 @@ import com.scriptcam.app.ui.components.glassSurface
 import com.scriptcam.app.ui.theme.ScriptCamPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.camera.video.Quality
+import com.scriptcam.app.data.AppPrefs
+import com.scriptcam.app.data.FONT_STEPS
+import com.scriptcam.app.data.PrefKeys
+import com.scriptcam.app.data.SPEED_STEPS
 
-private val FontSteps = listOf(16, 20, 26, 32)
-private val SpeedSteps = listOf(0.5f, 1f, 1.5f, 2f, 3f, 4f)
+private val FontSteps = FONT_STEPS
+private val SpeedSteps = SPEED_STEPS
+// Index matches TEXT_COLOR_NAMES. null means the theme's normal text color.
+private val TextColors: List<Color?> = listOf(null, Color(0xFFFFD60A), Color(0xFFA9D2FF), Color(0xFF34C759))
 
 /**
  * Recording studio: live camera, teleprompter with scroll, speed and font size,
@@ -99,12 +106,14 @@ fun RecordingStudioScreen(
     var isPaused by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var statusText by remember { mutableStateOf<String?>(null) }
-    var useFront by remember { mutableStateOf(false) }
-    var mirror by remember { mutableStateOf(false) }
-    var micOn by remember { mutableStateOf(true) }
+    var useFront by remember { mutableStateOf(AppPrefs.bool(context, PrefKeys.FRONT, false)) }
+    var mirror by remember { mutableStateOf(AppPrefs.bool(context, PrefKeys.MIRROR, false)) }
+    var micOn by remember { mutableStateOf(AppPrefs.bool(context, PrefKeys.MIC, true)) }
     var scrolling by remember { mutableStateOf(false) }
-    var speedIndex by remember { mutableIntStateOf(1) }
-    var fontIndex by remember { mutableIntStateOf(1) }
+    var speedIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.SPEED, 1)) }
+    var fontIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.FONT, 1)) }
+    val textColorIndex = AppPrefs.int(context, PrefKeys.TEXT_COLOR, 0)
+    val quality = if (AppPrefs.bool(context, PrefKeys.FHD, false)) Quality.FHD else Quality.HD
 
     val scrollState = rememberScrollState()
     val speed = SpeedSteps[speedIndex]
@@ -197,6 +206,7 @@ fun RecordingStudioScreen(
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
                 useFront = useFront,
+                quality = quality,
                 onCaptureReady = { captureState = it },
                 onBindError = { message ->
                     statusText = "Camera start nahi hua: $message"
@@ -260,6 +270,7 @@ fun RecordingStudioScreen(
             palette = palette,
             text = scriptText,
             fontSize = FontSteps[fontIndex],
+            textColor = TextColors.getOrNull(textColorIndex),
             mirror = mirror,
             scrollState = scrollState,
             scrolling = scrolling,
@@ -389,6 +400,7 @@ private fun Teleprompter(
     palette: ScriptCamPalette,
     text: String,
     fontSize: Int,
+    textColor: Color?,
     mirror: Boolean,
     scrollState: ScrollState,
     scrolling: Boolean,
@@ -416,7 +428,7 @@ private fun Teleprompter(
         )
         Text(
             text = text,
-            color = palette.text,
+            color = textColor ?: palette.text,
             fontSize = fontSize.sp,
             lineHeight = (fontSize * 1.5f).sp,
             fontWeight = FontWeight.Medium,
