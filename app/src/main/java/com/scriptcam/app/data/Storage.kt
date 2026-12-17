@@ -59,7 +59,7 @@ object AppPrefs {
     private const val KEY_THEME = "theme_choice"
 
     fun themeChoice(context: Context): String =
-        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).getString(KEY_THEME, "SYSTEM") ?: "SYSTEM"
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).getString(KEY_THEME, "LIGHT") ?: "LIGHT"
 
     fun saveThemeChoice(context: Context, value: String) {
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit().putString(KEY_THEME, value).apply()

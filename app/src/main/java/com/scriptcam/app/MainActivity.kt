@@ -85,7 +85,8 @@ private fun ScriptCamApp() {
     var themeChoice by remember {
         mutableStateOf(
             runCatching { ThemeChoice.valueOf(AppPrefs.themeChoice(context)) }
-                .getOrDefault(ThemeChoice.SYSTEM),
+                .getOrDefault(ThemeChoice.LIGHT)
+                .let { if (it == ThemeChoice.SYSTEM) ThemeChoice.LIGHT else it },
         )
     }
     val systemDark = isSystemInDarkTheme()
@@ -306,7 +307,7 @@ private fun SettingsScreen(
                 .glassSurface(palette, RoundedCornerShape(22.dp))
                 .padding(horizontal = 16.dp, vertical = 6.dp),
         ) {
-            ThemeChoice.entries.forEach { item ->
+            listOf(ThemeChoice.LIGHT, ThemeChoice.DARK).forEach { item ->
                 Row(
                     Modifier
                         .fillMaxWidth()
