@@ -21,17 +21,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,13 +42,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scriptcam.app.data.AppPrefs
+import com.scriptcam.app.data.DEFAULT_SCRIPT_TEXT
+import com.scriptcam.app.data.Script
+import com.scriptcam.app.data.ScriptStore
+import com.scriptcam.app.ui.components.ContentRow
 import com.scriptcam.app.ui.components.glassSurface
 import com.scriptcam.app.ui.home.HomeScreen
+import com.scriptcam.app.ui.library.LibraryScreen
 import com.scriptcam.app.ui.recording.RecordingStudioScreen
+import com.scriptcam.app.ui.scripts.ScriptEditor
+import com.scriptcam.app.ui.scripts.ScriptsScreen
 import com.scriptcam.app.ui.theme.DarkPalette
 import com.scriptcam.app.ui.theme.LightPalette
 import com.scriptcam.app.ui.theme.ScriptCamPalette
@@ -76,8 +80,14 @@ private enum class Destination(val label: String, val icon: ImageVector) {
 
 @Composable
 private fun ScriptCamApp() {
-    // Not persisted yet. Saving the choice needs DataStore (planned for a later stage).
-    var themeChoice by remember { mutableStateOf(ThemeChoice.SYSTEM) }
+    val context = LocalContext.current
+
+    var themeChoice by remember {
+        mutableStateOf(
+            runCatching { ThemeChoice.valueOf(AppPrefs.themeChoice(context)) }
+                .getOrDefault(ThemeChoice.SYSTEM),
+        )
+    }
     val systemDark = isSystemInDarkTheme()
     val dark = when (themeChoice) {
         ThemeChoice.SYSTEM -> systemDark
@@ -87,6 +97,31 @@ private fun ScriptCamApp() {
     val palette: ScriptCamPalette = if (dark) DarkPalette else LightPalette
 
     var destination by remember { mutableStateOf(Destination.HOME) }
+    var scripts by remember { mutableStateOf(ScriptStore.load(context)) }
+    var editingScript by remember { mutableStateOf<Script?>(null) }
+    var editorOpen by remember { mutableStateOf(false) }
+    var selectedScriptId by remember { mutableStateOf<Long?>(null) }
+
+    val selectedScript = scripts.firstOrNull { it.id == selectedScriptId }
+
+    // Saves the script being edited (or creates one) and returns it.
+    fun saveScript(title: String, body: String): Script {
+        val now = System.currentTimeMillis()
+        val existing = editingScript
+        val saved = if (existing == null) {
+            Script(id = now, title = title, body = body, updated = now)
+        } else {
+            existing.copy(title = title, body = body, updated = now)
+        }
+        scripts = if (existing == null) {
+            listOf(saved) + scripts
+        } else {
+            scripts.map { if (it.id == saved.id) saved else it }
+        }
+        ScriptStore.save(context, scripts)
+        editingScript = saved
+        return saved
+    }
 
     MaterialTheme(
         colorScheme = if (dark) {
@@ -115,7 +150,10 @@ private fun ScriptCamApp() {
                     FloatingNavigation(
                         selected = destination,
                         palette = palette,
-                        onSelect = { destination = it },
+                        onSelect = {
+                            destination = it
+                            editorOpen = false
+                        },
                     )
                 }
             },
@@ -125,20 +163,62 @@ private fun ScriptCamApp() {
                     Destination.HOME -> HomeScreen(
                         palette = palette,
                         onStartRecording = { destination = Destination.RECORD },
-                        onNewScript = { destination = Destination.SCRIPTS },
+                        onNewScript = {
+                            editingScript = null
+                            editorOpen = true
+                            destination = Destination.SCRIPTS
+                        },
                         onAudioStudio = {},
                         onSettings = { destination = Destination.SETTINGS },
                     )
-                    Destination.SCRIPTS -> ScriptsScreen(palette)
+                    Destination.SCRIPTS -> if (editorOpen) {
+                        ScriptEditor(
+                            palette = palette,
+                            script = editingScript,
+                            onSave = { title, body -> saveScript(title, body) },
+                            onDelete = {
+                                val id = editingScript?.id
+                                scripts = scripts.filterNot { it.id == id }
+                                ScriptStore.save(context, scripts)
+                                editingScript = null
+                                editorOpen = false
+                            },
+                            onBack = { editorOpen = false },
+                            onRecord = { title, body ->
+                                val saved = saveScript(title, body)
+                                selectedScriptId = saved.id
+                                editorOpen = false
+                                destination = Destination.RECORD
+                            },
+                        )
+                    } else {
+                        ScriptsScreen(
+                            palette = palette,
+                            scripts = scripts,
+                            onCreate = {
+                                editingScript = null
+                                editorOpen = true
+                            },
+                            onOpen = {
+                                editingScript = it
+                                editorOpen = true
+                            },
+                        )
+                    }
                     Destination.RECORD -> RecordingStudioScreen(
                         palette = palette,
+                        scriptText = selectedScript?.body?.ifBlank { DEFAULT_SCRIPT_TEXT } ?: DEFAULT_SCRIPT_TEXT,
                         onClose = { destination = Destination.HOME },
+                        onOpenLibrary = { destination = Destination.LIBRARY },
                     )
                     Destination.LIBRARY -> LibraryScreen(palette)
                     Destination.SETTINGS -> SettingsScreen(
                         palette = palette,
                         choice = themeChoice,
-                        onChoice = { themeChoice = it },
+                        onChoice = {
+                            themeChoice = it
+                            AppPrefs.saveThemeChoice(context, it.name)
+                        },
                     )
                 }
             }
@@ -207,52 +287,6 @@ private fun NavItem(
 }
 
 @Composable
-private fun ScriptsScreen(palette: ScriptCamPalette) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("My Scripts", color = palette.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            value = "",
-            onValueChange = {},
-            placeholder = { Text("Search scripts") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Create New Script")
-        }
-        ContentRow("Product Review Script", "240 words • About 1 min", Icons.Default.Description, palette)
-        ContentRow("YouTube Intro", "120 words • About 30 sec", Icons.Default.Description, palette)
-        Text(
-            "Your scripts will be stored on this device when local storage is implemented.",
-            color = palette.muted,
-            fontSize = 12.sp,
-        )
-    }
-}
-
-@Composable
-private fun LibraryScreen(palette: ScriptCamPalette) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Video Library", color = palette.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Your recorded videos will appear here.", color = palette.muted)
-        ContentRow("No recordings yet", "Start recording to build your library", Icons.Default.VideoLibrary, palette)
-    }
-}
-
-@Composable
 private fun SettingsScreen(
     palette: ScriptCamPalette,
     choice: ThemeChoice,
@@ -294,47 +328,9 @@ private fun SettingsScreen(
             }
         }
         Text(
-            "Camera, audio, storage and privacy settings will be added in later development stages.",
+            "Theme choice app band hone ke baad bhi yaad rehti hai.",
             color = palette.muted,
             fontSize = 12.sp,
         )
-    }
-}
-
-@Composable
-private fun ContentRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    palette: ScriptCamPalette,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .glassSurface(palette, RoundedCornerShape(18.dp))
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(palette.accentSoft),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = palette.accent)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                color = palette.text,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(subtitle, color = palette.muted, fontSize = 12.sp)
-        }
-        Icon(Icons.Default.MoreVert, contentDescription = "More", tint = palette.muted)
     }
 }

@@ -1,5 +1,12 @@
 package com.scriptcam.app.ui.recording
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,8 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Close
@@ -23,53 +32,54 @@ import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.scriptcam.app.ui.components.GlassCircleButton
-import com.scriptcam.app.ui.components.glassSurface
-import com.scriptcam.app.ui.theme.ScriptCamPalette
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.video.Recorder
-import androidx.camera.video.Recording
-import androidx.camera.video.VideoCapture
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.scriptcam.app.ui.components.GlassCircleButton
+import com.scriptcam.app.ui.components.glassSurface
+import com.scriptcam.app.ui.theme.ScriptCamPalette
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val FontSteps = listOf(16, 20, 26, 32)
+private val SpeedSteps = listOf(0.5f, 1f, 1.5f, 2f)
 
 /**
- * Recording Studio layout from the v2 design.
- * Camera, timer and recording are placeholders until CameraX is implemented (Stage 2).
+ * Recording studio: live camera, teleprompter with scroll, speed and font size,
+ * pause, camera switch and recording saved to the gallery.
  */
 @Composable
 fun RecordingStudioScreen(
     palette: ScriptCamPalette,
+    scriptText: String,
     onClose: () -> Unit,
+    onOpenLibrary: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var hasCamera by remember { mutableStateOf(hasPermission(context, Manifest.permission.CAMERA)) }
     var hasAudio by remember { mutableStateOf(hasPermission(context, Manifest.permission.RECORD_AUDIO)) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -86,14 +96,33 @@ fun RecordingStudioScreen(
 
     var captureState by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var isPaused by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var statusText by remember { mutableStateOf<String?>(null) }
+    var useFront by remember { mutableStateOf(false) }
+    var mirror by remember { mutableStateOf(false) }
+    var micOn by remember { mutableStateOf(true) }
+    var scrolling by remember { mutableStateOf(false) }
+    var speedIndex by remember { mutableIntStateOf(1) }
+    var fontIndex by remember { mutableIntStateOf(1) }
 
-    LaunchedEffect(activeRecording) {
-        elapsedSeconds = 0
-        while (activeRecording != null) {
+    val scrollState = rememberScrollState()
+    val speed = SpeedSteps[speedIndex]
+    val isRecording = activeRecording != null
+
+    // Timer counts only while recording and not paused.
+    LaunchedEffect(activeRecording, isPaused) {
+        while (activeRecording != null && !isPaused) {
             delay(1000)
             elapsedSeconds++
+        }
+    }
+
+    // Teleprompter scroll loop. Restarts when speed or running state changes.
+    LaunchedEffect(scrolling, speedIndex) {
+        while (scrolling) {
+            scrollState.scrollBy(speed * 0.9f)
+            delay(16)
         }
     }
 
@@ -104,16 +133,48 @@ fun RecordingStudioScreen(
             current.stop()
         } else if (capture != null) {
             statusText = null
-            activeRecording = startRecording(context, capture, hasAudio) { saved ->
+            elapsedSeconds = 0
+            isPaused = false
+            scope.launch { scrollState.scrollTo(0) }
+            activeRecording = startRecording(context, capture, hasAudio && micOn) { saved ->
                 activeRecording = null
+                isPaused = false
+                scrolling = false
                 statusText = if (saved) "Video gallery mein save ho gayi" else "Recording save nahi ho saki"
             }
+            scrolling = true
         } else {
             statusText = "Camera abhi ready nahi hai"
         }
     }
 
-    val timerText = "%02d:%02d:%02d".format(elapsedSeconds / 3600, (elapsedSeconds / 60) % 60, elapsedSeconds % 60)
+    val onTogglePause: () -> Unit = {
+        val current = activeRecording
+        if (current != null) {
+            if (isPaused) current.resume() else current.pause()
+            isPaused = !isPaused
+            scrolling = !isPaused
+        }
+    }
+
+    val onSwitchCamera: () -> Unit = {
+        if (isRecording) {
+            statusText = "Recording ke dauran camera switch nahi hota"
+        } else {
+            useFront = !useFront
+        }
+    }
+
+    val timerText = "%02d:%02d:%02d".format(
+        elapsedSeconds / 3600,
+        (elapsedSeconds / 60) % 60,
+        elapsedSeconds % 60,
+    )
+    val readPercent = if (scrollState.maxValue > 0) {
+        scrollState.value.toFloat() / scrollState.maxValue
+    } else {
+        0f
+    }
 
     val backdrop = if (palette.isDark) {
         listOf(Color(0xFF111827), Color(0xFF080D18), Color(0xFF000000))
@@ -129,7 +190,12 @@ fun RecordingStudioScreen(
         if (hasCamera) {
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
+                useFront = useFront,
                 onCaptureReady = { captureState = it },
+                onBindError = { message ->
+                    statusText = "Camera start nahi hua: $message"
+                    if (useFront) useFront = false
+                },
             )
         } else {
             Text(
@@ -172,6 +238,13 @@ fun RecordingStudioScreen(
 
         ShotRail(
             palette = palette,
+            speedLabel = "${speed}x",
+            mirror = mirror,
+            micOn = micOn,
+            onFont = { fontIndex = (fontIndex + 1) % FontSteps.size },
+            onSpeed = { speedIndex = (speedIndex + 1) % SpeedSteps.size },
+            onMirror = { mirror = !mirror },
+            onMic = { micOn = !micOn },
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 200.dp, end = 14.dp),
@@ -179,6 +252,14 @@ fun RecordingStudioScreen(
 
         Teleprompter(
             palette = palette,
+            text = scriptText,
+            fontSize = FontSteps[fontIndex],
+            mirror = mirror,
+            scrollState = scrollState,
+            scrolling = scrolling,
+            progress = readPercent,
+            speedLabel = "${speed}x",
+            onToggleScroll = { scrolling = !scrolling },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 14.dp, end = 14.dp, bottom = 124.dp),
@@ -186,8 +267,12 @@ fun RecordingStudioScreen(
 
         RecordingDock(
             palette = palette,
-            isRecording = activeRecording != null,
+            isRecording = isRecording,
+            isPaused = isPaused,
             onToggleRecord = onToggleRecord,
+            onTogglePause = onTogglePause,
+            onSwitchCamera = onSwitchCamera,
+            onOpenLibrary = onOpenLibrary,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 14.dp, end = 14.dp, bottom = 24.dp),
@@ -240,6 +325,13 @@ private fun RecordingTopBar(
 @Composable
 private fun ShotRail(
     palette: ScriptCamPalette,
+    speedLabel: String,
+    mirror: Boolean,
+    micOn: Boolean,
+    onFont: () -> Unit,
+    onSpeed: () -> Unit,
+    onMirror: () -> Unit,
+    onMic: () -> Unit,
     modifier: Modifier,
 ) {
     Column(
@@ -250,17 +342,17 @@ private fun ShotRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        RailButton("Font size", palette) {
+        RailButton("Font size", palette, onClick = onFont) {
             Text("Aa", color = palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-        RailButton("Scroll speed", palette, highlighted = true) {
-            Icon(Icons.Default.Speed, contentDescription = null, tint = palette.accent)
+        RailButton("Scroll speed", palette, highlighted = true, onClick = onSpeed) {
+            Text(speedLabel, color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        RailButton("Mirror mode", palette) {
-            Icon(Icons.Default.Flip, contentDescription = null, tint = palette.text)
+        RailButton("Mirror mode", palette, highlighted = mirror, onClick = onMirror) {
+            Icon(Icons.Default.Flip, contentDescription = null, tint = if (mirror) palette.accent else palette.text)
         }
-        RailButton("Audio settings", palette) {
-            Icon(Icons.Default.Mic, contentDescription = null, tint = palette.text)
+        RailButton("Microphone", palette, highlighted = micOn, onClick = onMic) {
+            Icon(Icons.Default.Mic, contentDescription = null, tint = if (micOn) palette.accent else palette.muted)
         }
     }
 }
@@ -289,6 +381,14 @@ private fun RailButton(
 @Composable
 private fun Teleprompter(
     palette: ScriptCamPalette,
+    text: String,
+    fontSize: Int,
+    mirror: Boolean,
+    scrollState: ScrollState,
+    scrolling: Boolean,
+    progress: Float,
+    speedLabel: String,
+    onToggleScroll: () -> Unit,
     modifier: Modifier,
 ) {
     val shape = RoundedCornerShape(30.dp)
@@ -309,20 +409,20 @@ private fun Teleprompter(
                 .background(palette.muted.copy(alpha = 0.4f)),
         )
         Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = palette.highlight, fontWeight = FontWeight.SemiBold)) {
-                    append("Dream bigger.")
-                }
-                append(" Create better. With ScriptCam, your words come to life. Speak clearly and look at the lens.")
-            },
+            text = text,
             color = palette.text,
-            fontSize = 20.sp,
-            lineHeight = 30.sp,
+            fontSize = fontSize.sp,
+            lineHeight = (fontSize * 1.5f).sp,
             fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .verticalScroll(scrollState)
+                .graphicsLayer { scaleX = if (mirror) -1f else 1f }
+                .clickable(onClick = onToggleScroll),
         )
-        // Placeholder progress. Real progress comes from the teleprompter engine (Stage 3).
         LinearProgressIndicator(
-            progress = { 0.38f },
+            progress = { progress },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(4.dp),
@@ -333,8 +433,12 @@ private fun Teleprompter(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("1.0x · 38% read", color = palette.muted, fontSize = 12.sp)
-            Text("About 01:12 left", color = palette.muted, fontSize = 12.sp)
+            Text(
+                text = if (scrolling) "Scrolling · $speedLabel" else "Ruka hua · tap karke chalayein",
+                color = palette.muted,
+                fontSize = 12.sp,
+            )
+            Text("${(progress * 100).toInt()}% read", color = palette.muted, fontSize = 12.sp)
         }
     }
 }
@@ -343,7 +447,11 @@ private fun Teleprompter(
 private fun RecordingDock(
     palette: ScriptCamPalette,
     isRecording: Boolean,
+    isPaused: Boolean,
     onToggleRecord: () -> Unit,
+    onTogglePause: () -> Unit,
+    onSwitchCamera: () -> Unit,
+    onOpenLibrary: () -> Unit,
     modifier: Modifier,
 ) {
     Row(
@@ -355,10 +463,15 @@ private fun RecordingDock(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockButton(Icons.Default.Cameraswitch, "Switch camera", palette)
-        DockButton(Icons.Default.Pause, "Pause recording", palette)
+        DockButton(Icons.Default.Cameraswitch, "Switch camera", palette, onClick = onSwitchCamera)
+        DockButton(
+            icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+            description = if (isPaused) "Resume recording" else "Pause recording",
+            palette = palette,
+            onClick = onTogglePause,
+        )
         StopButton(palette, isRecording = isRecording, onClick = onToggleRecord)
-        DockButton(Icons.Default.PhotoLibrary, "Gallery", palette)
+        DockButton(Icons.Default.PhotoLibrary, "Gallery", palette, onClick = onOpenLibrary)
     }
 }
 

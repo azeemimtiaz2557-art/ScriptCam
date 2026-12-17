@@ -35,44 +35,45 @@ fun hasPermission(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 /**
- * Shows the live back-camera preview and binds a video capture use case.
+ * Shows the live camera preview (back or front) and binds a video capture use case.
  * [onCaptureReady] is called once the camera is bound and recording can start.
  */
 @OptIn(ExperimentalAudioApi::class)
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
+    useFront: Boolean,
     onCaptureReady: (VideoCapture<Recorder>) -> Unit,
+    onBindError: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, useFront) {
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         future.addListener({
             val cameraProvider = future.get()
             provider = cameraProvider
+            try {
+                val preview = Preview.Builder().build()
+                preview.setSurfaceProvider(previewView.surfaceProvider)
 
-            val preview = Preview.Builder().build()
-            preview.setSurfaceProvider(previewView.surfaceProvider)
+                val recorder = Recorder.Builder()
+                    .setQualitySelector(QualitySelector.from(Quality.HD))
+                    // Voice source: phone's built-in noise suppression and voice clean-up.
+                    .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+                    .build()
+                val capture = VideoCapture.withOutput(recorder)
 
-            val recorder = Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.HD))
-                // Voice source: phone's built-in noise suppression and voice clean-up.
-                .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-                .build()
-            val capture = VideoCapture.withOutput(recorder)
-
-            cameraProvider.unbindAll()
-            cameraProvider.bindToLifecycle(
-                lifecycleOwner,
-                CameraSelector.DEFAULT_BACK_CAMERA,
-                preview,
-                capture,
-            )
-            onCaptureReady(capture)
+                val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                cameraProvider.unbindAll()
+                cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
+                onCaptureReady(capture)
+            } catch (e: Exception) {
+                onBindError(e.message ?: "unknown error")
+            }
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
