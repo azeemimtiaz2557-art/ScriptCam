@@ -45,6 +45,20 @@ import androidx.compose.ui.unit.sp
 import com.scriptcam.app.ui.components.GlassCircleButton
 import com.scriptcam.app.ui.components.glassSurface
 import com.scriptcam.app.ui.theme.ScriptCamPalette
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 
 /**
  * Recording Studio layout from the v2 design.
@@ -55,6 +69,52 @@ fun RecordingStudioScreen(
     palette: ScriptCamPalette,
     onClose: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var hasCamera by remember { mutableStateOf(hasPermission(context, Manifest.permission.CAMERA)) }
+    var hasAudio by remember { mutableStateOf(hasPermission(context, Manifest.permission.RECORD_AUDIO)) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        hasCamera = result[Manifest.permission.CAMERA] == true
+        hasAudio = result[Manifest.permission.RECORD_AUDIO] == true
+    }
+    LaunchedEffect(Unit) {
+        if (!hasCamera || !hasAudio) {
+            permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+        }
+    }
+
+    var captureState by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(activeRecording) {
+        elapsedSeconds = 0
+        while (activeRecording != null) {
+            delay(1000)
+            elapsedSeconds++
+        }
+    }
+
+    val onToggleRecord: () -> Unit = {
+        val current = activeRecording
+        val capture = captureState
+        if (current != null) {
+            current.stop()
+        } else if (capture != null) {
+            statusText = null
+            activeRecording = startRecording(context, capture, hasAudio) { saved ->
+                activeRecording = null
+                statusText = if (saved) "Video gallery mein save ho gayi" else "Recording save nahi ho saki"
+            }
+        } else {
+            statusText = "Camera abhi ready nahi hai"
+        }
+    }
+
+    val timerText = "%02d:%02d:%02d".format(elapsedSeconds / 3600, (elapsedSeconds / 60) % 60, elapsedSeconds % 60)
+
     val backdrop = if (palette.isDark) {
         listOf(Color(0xFF111827), Color(0xFF080D18), Color(0xFF000000))
     } else {
@@ -66,20 +126,49 @@ fun RecordingStudioScreen(
             .fillMaxSize()
             .background(Brush.verticalGradient(backdrop)),
     ) {
-        Text(
-            text = "Live camera preview",
-            color = palette.muted,
-            fontSize = 13.sp,
-            modifier = Modifier.align(Alignment.Center),
-        )
+        if (hasCamera) {
+            CameraPreview(
+                modifier = Modifier.fillMaxSize(),
+                onCaptureReady = { captureState = it },
+            )
+        } else {
+            Text(
+                text = "Camera permission chahiye. Yahan tap karein.",
+                color = palette.muted,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clickable {
+                        permissionLauncher.launch(
+                            arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
+                        )
+                    }
+                    .padding(24.dp),
+            )
+        }
 
         RecordingTopBar(
             palette = palette,
             onClose = onClose,
+            timerText = timerText,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(start = 20.dp, end = 20.dp, top = 56.dp),
         )
+
+        statusText?.let { status ->
+            Text(
+                text = status,
+                color = palette.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 110.dp)
+                    .glassSurface(palette, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
 
         ShotRail(
             palette = palette,
@@ -97,6 +186,8 @@ fun RecordingStudioScreen(
 
         RecordingDock(
             palette = palette,
+            isRecording = activeRecording != null,
+            onToggleRecord = onToggleRecord,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 14.dp, end = 14.dp, bottom = 24.dp),
@@ -108,6 +199,7 @@ fun RecordingStudioScreen(
 private fun RecordingTopBar(
     palette: ScriptCamPalette,
     onClose: () -> Unit,
+    timerText: String,
     modifier: Modifier,
 ) {
     Row(
@@ -130,7 +222,7 @@ private fun RecordingTopBar(
                     .clip(CircleShape)
                     .background(palette.recDot),
             )
-            Text("00:00:42", color = palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(timerText, color = palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.weight(1f))
         Box(
@@ -250,6 +342,8 @@ private fun Teleprompter(
 @Composable
 private fun RecordingDock(
     palette: ScriptCamPalette,
+    isRecording: Boolean,
+    onToggleRecord: () -> Unit,
     modifier: Modifier,
 ) {
     Row(
@@ -263,7 +357,7 @@ private fun RecordingDock(
     ) {
         DockButton(Icons.Default.Cameraswitch, "Switch camera", palette)
         DockButton(Icons.Default.Pause, "Pause recording", palette)
-        StopButton(palette)
+        StopButton(palette, isRecording = isRecording, onClick = onToggleRecord)
         DockButton(Icons.Default.PhotoLibrary, "Gallery", palette)
     }
 }
@@ -291,6 +385,7 @@ private fun DockButton(
 @Composable
 private fun StopButton(
     palette: ScriptCamPalette,
+    isRecording: Boolean,
     onClick: () -> Unit = {},
 ) {
     Box(
@@ -300,13 +395,13 @@ private fun StopButton(
             .background(palette.surfaceStrong)
             .border(3.dp, palette.accent, CircleShape)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "Stop recording" },
+            .semantics { contentDescription = if (isRecording) "Stop recording" else "Start recording" },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .clip(RoundedCornerShape(7.dp))
+                .size(if (isRecording) 26.dp else 30.dp)
+                .clip(if (isRecording) RoundedCornerShape(7.dp) else CircleShape)
                 .background(palette.recDot),
         )
     }

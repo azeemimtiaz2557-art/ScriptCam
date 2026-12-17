@@ -1,0 +1,112 @@
+package com.scriptcam.app.ui.recording
+
+import android.annotation.SuppressLint
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.MediaStore
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+fun hasPermission(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+/**
+ * Shows the live back-camera preview and binds a video capture use case.
+ * [onCaptureReady] is called once the camera is bound and recording can start.
+ */
+@Composable
+fun CameraPreview(
+    modifier: Modifier = Modifier,
+    onCaptureReady: (VideoCapture<Recorder>) -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+
+    DisposableEffect(lifecycleOwner) {
+        val future = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        future.addListener({
+            val cameraProvider = future.get()
+            provider = cameraProvider
+
+            val preview = Preview.Builder().build()
+            preview.setSurfaceProvider(previewView.surfaceProvider)
+
+            val recorder = Recorder.Builder()
+                .setQualitySelector(QualitySelector.from(Quality.HD))
+                .build()
+            val capture = VideoCapture.withOutput(recorder)
+
+            cameraProvider.unbindAll()
+            cameraProvider.bindToLifecycle(
+                lifecycleOwner,
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                preview,
+                capture,
+            )
+            onCaptureReady(capture)
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            provider?.unbindAll()
+        }
+    }
+
+    AndroidView(factory = { previewView }, modifier = modifier)
+}
+
+/**
+ * Starts recording into the device gallery (Movies/ScriptCam).
+ * [onFinished] receives true when the file was saved without error.
+ */
+@SuppressLint("MissingPermission")
+fun startRecording(
+    context: Context,
+    capture: VideoCapture<Recorder>,
+    withAudio: Boolean,
+    onFinished: (Boolean) -> Unit,
+): Recording {
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, "ScriptCam_$stamp.mp4")
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/ScriptCam")
+    }
+    val options = MediaStoreOutputOptions.Builder(
+        context.contentResolver,
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+    ).setContentValues(values).build()
+
+    var pending = capture.output.prepareRecording(context, options)
+    if (withAudio) {
+        pending = pending.withAudioEnabled()
+    }
+    return pending.start(ContextCompat.getMainExecutor(context)) { event ->
+        if (event is VideoRecordEvent.Finalize) {
+            onFinished(!event.hasError())
+        }
+    }
+}
