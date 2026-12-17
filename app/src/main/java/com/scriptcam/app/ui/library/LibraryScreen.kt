@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,6 +90,7 @@ fun queryVideos(context: Context): List<SavedVideo> {
 fun LibraryScreen(palette: ScriptCamPalette) {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
+    var trimTarget by remember { mutableStateOf<SavedVideo?>(null) }
     val videos by produceState(initialValue = emptyList<SavedVideo>(), context, version) {
         value = withContext(Dispatchers.IO) { queryVideos(context) }
     }
@@ -126,6 +129,13 @@ fun LibraryScreen(palette: ScriptCamPalette) {
                                 )
                                 Spacer(Modifier.width(14.dp))
                                 Icon(
+                                    Icons.Default.ContentCut,
+                                    contentDescription = "Trim video",
+                                    tint = palette.accent,
+                                    modifier = Modifier.clickable { trimTarget = video },
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Icon(
                                     Icons.Default.Delete,
                                     contentDescription = "Delete video",
                                     tint = palette.muted,
@@ -141,6 +151,18 @@ fun LibraryScreen(palette: ScriptCamPalette) {
                 }
             }
         }
+    }
+
+    trimTarget?.let { target ->
+        TrimDialog(
+            palette = palette,
+            video = target,
+            onDismiss = { trimTarget = null },
+            onSaved = {
+                trimTarget = null
+                version++
+            },
+        )
     }
 }
 
