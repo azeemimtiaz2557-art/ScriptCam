@@ -58,7 +58,10 @@ fun CameraPreview(
             val cameraProvider = future.get()
             provider = cameraProvider
             try {
-                val preview = Preview.Builder().build()
+                // Phone's built-in stabilization keeps the picture steady while you move.
+                val preview = Preview.Builder()
+                    .setPreviewStabilizationEnabled(true)
+                    .build()
                 preview.setSurfaceProvider(previewView.surfaceProvider)
 
                 val recorder = Recorder.Builder()
@@ -66,7 +69,9 @@ fun CameraPreview(
                     // Voice source: phone's built-in noise suppression and voice clean-up.
                     .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                     .build()
-                val capture = VideoCapture.withOutput(recorder)
+                val capture = VideoCapture.Builder(recorder)
+                    .setVideoStabilizationEnabled(true)
+                    .build()
 
                 val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 cameraProvider.unbindAll()
