@@ -122,7 +122,7 @@ fun RecordingStudioScreen(
     LaunchedEffect(scrolling, speedIndex) {
         var pendingPixels = 0f
         while (scrolling) {
-            pendingPixels += speed * 0.9f
+            pendingPixels += speed * 1.8f
             val whole = pendingPixels.toInt()
             if (whole > 0) {
                 pendingPixels -= whole
