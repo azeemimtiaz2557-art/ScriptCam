@@ -61,6 +61,13 @@ fun qualityFor(index: Int): QualitySelector = when (index) {
     )
 }
 
+/** Video bitrate for each quality choice, so the picture stays sharp instead of smearing. */
+fun bitrateFor(index: Int): Int = when (index) {
+    0 -> 8_000_000
+    2 -> 45_000_000
+    else -> 16_000_000
+}
+
 /** Asks the camera for its highest available preview size so the picture stays sharp. */
 private fun highestPreviewResolution(): ResolutionSelector = ResolutionSelector.Builder()
     .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
@@ -147,6 +154,7 @@ fun CameraPreview(
 
                 val recorder = Recorder.Builder()
                     .setQualitySelector(qualityFor(qualityIndex))
+                    .setTargetVideoEncodingBitRate(bitrateFor(qualityIndex))
                     // Voice source: phone's built-in noise suppression and voice clean-up.
                     .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                     .build()
