@@ -20,6 +20,9 @@ val SPEED_STEPS = listOf(0.5f, 1f, 1.5f, 2f, 3f, 4f)
 val FONT_STEPS = listOf(16, 20, 26, 32)
 val TEXT_COLOR_NAMES = listOf("Default", "Yellow", "Light Blue", "Green")
 
+/** Video quality choices. Index matches VIDEO_QUALITY_NAMES. */
+val VIDEO_QUALITY_NAMES = listOf("HD 720p", "Full HD 1080p (default)", "4K (if supported)")
+
 /** Scripts are kept as a JSON file in the app's private storage. */
 object ScriptStore {
     private const val FILE_NAME = "scripts.json"
@@ -67,6 +70,7 @@ object PrefKeys {
     const val SPEED = "default_speed_index"
     const val FONT = "default_font_index"
     const val FHD = "video_full_hd"
+    const val QUALITY = "video_quality_index"
     const val TEXT_COLOR = "default_text_color"
     const val ONBOARDED = "onboarding_done"
 }

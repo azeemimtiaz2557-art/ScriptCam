@@ -30,6 +30,7 @@ import com.scriptcam.app.data.FONT_STEPS
 import com.scriptcam.app.data.PrefKeys
 import com.scriptcam.app.data.SPEED_STEPS
 import com.scriptcam.app.data.TEXT_COLOR_NAMES
+import com.scriptcam.app.data.VIDEO_QUALITY_NAMES
 import com.scriptcam.app.ui.components.glassSurface
 import com.scriptcam.app.ui.theme.ScriptCamPalette
 
@@ -48,7 +49,7 @@ fun SettingsScreen(
     var mirrorDefault by remember { mutableStateOf(AppPrefs.bool(context, PrefKeys.MIRROR, false)) }
     var speedIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.SPEED, 1)) }
     var fontIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.FONT, 1)) }
-    var fullHd by remember { mutableStateOf(AppPrefs.bool(context, PrefKeys.FHD, false)) }
+    var qualityIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.QUALITY, 1)) }
     var textColorIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.TEXT_COLOR, 0)) }
 
     Column(
@@ -112,11 +113,11 @@ fun SettingsScreen(
             }
             CycleRow(
                 "Video quality",
-                if (fullHd) "Full HD (1080p)" else "HD (720p)",
+                VIDEO_QUALITY_NAMES[qualityIndex],
                 palette,
             ) {
-                fullHd = !fullHd
-                AppPrefs.setBool(context, PrefKeys.FHD, fullHd)
+                qualityIndex = (qualityIndex + 1) % VIDEO_QUALITY_NAMES.size
+                AppPrefs.setInt(context, PrefKeys.QUALITY, qualityIndex)
             }
         }
 

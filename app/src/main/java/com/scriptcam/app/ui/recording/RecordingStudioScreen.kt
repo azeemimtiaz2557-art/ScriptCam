@@ -3,9 +3,11 @@ package com.scriptcam.app.ui.recording
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.video.Recorder
 import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,16 +31,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flip
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,25 +67,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scriptcam.app.data.AppPrefs
+import com.scriptcam.app.data.FONT_STEPS
+import com.scriptcam.app.data.PrefKeys
+import com.scriptcam.app.data.SPEED_STEPS
 import com.scriptcam.app.ui.components.GlassCircleButton
 import com.scriptcam.app.ui.components.glassSurface
 import com.scriptcam.app.ui.theme.ScriptCamPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.camera.video.Quality
-import com.scriptcam.app.data.AppPrefs
-import com.scriptcam.app.data.FONT_STEPS
-import com.scriptcam.app.data.PrefKeys
-import com.scriptcam.app.data.SPEED_STEPS
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val FontSteps = FONT_STEPS
 private val SpeedSteps = SPEED_STEPS
 // Index matches TEXT_COLOR_NAMES. null means the theme's normal text color.
 private val TextColors: List<Color?> = listOf(null, Color(0xFFFFD60A), Color(0xFFA9D2FF), Color(0xFF34C759))
+// Countdown before recording, in seconds. 0 means start at once.
+private val TimerOptions = listOf(0, 3, 10)
+// Zoom buttons: label and ratio.
+private val ZoomLabels = listOf("0.5x", "1x", "2x")
+private val ZoomValues = listOf(0.5f, 1f, 2f)
+private val QualityLabels = listOf("HD 720p", "Full HD 1080p", "4K")
 
 /**
  * Recording studio: live camera, teleprompter with scroll, speed and font size,
- * pause, camera switch and recording saved to the gallery.
+ * camera controls (zoom, torch, grid, timer, exposure, focus), pause, camera switch
+ * and recording saved to the gallery.
  */
 @Composable
 fun RecordingStudioScreen(
@@ -102,6 +120,7 @@ fun RecordingStudioScreen(
     }
 
     var captureState by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isPaused by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
@@ -114,7 +133,15 @@ fun RecordingStudioScreen(
     var fontIndex by remember { mutableIntStateOf(AppPrefs.int(context, PrefKeys.FONT, 1)) }
     var countdown by remember { mutableIntStateOf(0) }
     val textColorIndex = AppPrefs.int(context, PrefKeys.TEXT_COLOR, 0)
-    val quality = if (AppPrefs.bool(context, PrefKeys.FHD, false)) Quality.FHD else Quality.HD
+    val qualityIndex = AppPrefs.int(context, PrefKeys.QUALITY, 1).coerceIn(0, 2)
+
+    // Camera controls.
+    var zoomRatio by remember { mutableFloatStateOf(1f) }
+    var torchOn by remember { mutableStateOf(false) }
+    var gridOn by remember { mutableStateOf(false) }
+    var timerIndex by remember { mutableIntStateOf(1) }
+    var showExposure by remember { mutableStateOf(false) }
+    var exposureIndex by remember { mutableIntStateOf(0) }
 
     val scrollState = rememberScrollState()
     val speed = SpeedSteps[speedIndex]
@@ -162,7 +189,7 @@ fun RecordingStudioScreen(
         }
     }
 
-    // Counts down 3, 2, 1 before recording starts.
+    // Counts down before recording starts.
     LaunchedEffect(countdown) {
         if (countdown > 0) {
             delay(1000)
@@ -177,7 +204,8 @@ fun RecordingStudioScreen(
             current != null -> current.stop()
             countdown > 0 -> countdown = 0
             captureState == null -> statusText = "Camera is not ready yet"
-            else -> countdown = 3
+            TimerOptions[timerIndex] == 0 -> startNow()
+            else -> countdown = TimerOptions[timerIndex]
         }
     }
 
@@ -195,8 +223,32 @@ fun RecordingStudioScreen(
             statusText = "Camera cannot be switched while recording"
         } else {
             useFront = !useFront
+            // A new camera starts with default controls.
+            torchOn = false
+            zoomRatio = 1f
+            exposureIndex = 0
+            showExposure = false
         }
     }
+
+    val onToggleTorch: () -> Unit = {
+        val next = !torchOn
+        boundCamera?.cameraControl?.enableTorch(next)
+        torchOn = next
+    }
+
+    val onZoomPreset: (Float) -> Unit = { target ->
+        val camera = boundCamera
+        if (camera != null) {
+            val zoom = camera.cameraInfo.zoomState.value
+            val clamped = if (zoom != null) target.coerceIn(zoom.minZoomRatio, zoom.maxZoomRatio) else target
+            camera.cameraControl.setZoomRatio(clamped)
+            zoomRatio = clamped
+        }
+    }
+
+    val expLower = boundCamera?.cameraInfo?.exposureState?.exposureCompensationRange?.lower ?: 0
+    val expUpper = boundCamera?.cameraInfo?.exposureState?.exposureCompensationRange?.upper ?: 0
 
     val timerText = "%02d:%02d:%02d".format(
         elapsedSeconds / 3600,
@@ -224,12 +276,16 @@ fun RecordingStudioScreen(
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
                 useFront = useFront,
-                quality = quality,
-                onCaptureReady = { captureState = it },
+                qualityIndex = qualityIndex,
+                onCaptureReady = { capture, camera ->
+                    captureState = capture
+                    boundCamera = camera
+                },
                 onBindError = { message ->
                     statusText = "Camera could not start: $message"
                     if (useFront) useFront = false
                 },
+                onZoomChanged = { zoomRatio = it },
             )
         } else {
             Text(
@@ -247,10 +303,24 @@ fun RecordingStudioScreen(
             )
         }
 
+        if (gridOn) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val lineColor = Color.White.copy(alpha = 0.35f)
+                val stroke = 1.dp.toPx()
+                for (i in 1..2) {
+                    val x = size.width * i / 3f
+                    val y = size.height * i / 3f
+                    drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke)
+                    drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = stroke)
+                }
+            }
+        }
+
         RecordingTopBar(
             palette = palette,
             onClose = onClose,
             timerText = timerText,
+            qualityLabel = QualityLabels[qualityIndex],
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(start = 20.dp, end = 20.dp, top = 56.dp),
@@ -270,6 +340,25 @@ fun RecordingStudioScreen(
             )
         }
 
+        if (showExposure && expUpper > expLower) {
+            Slider(
+                value = exposureIndex.toFloat(),
+                onValueChange = { value ->
+                    exposureIndex = value.roundToInt()
+                    boundCamera?.cameraControl?.setExposureCompensationIndex(exposureIndex)
+                },
+                valueRange = expLower.toFloat()..expUpper.toFloat(),
+                steps = (expUpper - expLower - 1).coerceAtLeast(0),
+                colors = SliderDefaults.colors(
+                    thumbColor = palette.accent,
+                    activeTrackColor = palette.accent,
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = 64.dp, end = 64.dp, top = 160.dp),
+            )
+        }
+
         if (countdown > 0) {
             Text(
                 text = "$countdown",
@@ -279,6 +368,22 @@ fun RecordingStudioScreen(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
+
+        CameraRail(
+            palette = palette,
+            timerLabel = if (TimerOptions[timerIndex] == 0) "Off" else "${TimerOptions[timerIndex]}s",
+            timerOn = TimerOptions[timerIndex] != 0,
+            gridOn = gridOn,
+            torchOn = torchOn,
+            exposureOn = showExposure,
+            onTimer = { timerIndex = (timerIndex + 1) % TimerOptions.size },
+            onGrid = { gridOn = !gridOn },
+            onTorch = onToggleTorch,
+            onExposure = { showExposure = !showExposure },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 120.dp, start = 14.dp),
+        )
 
         ShotRail(
             palette = palette,
@@ -292,6 +397,15 @@ fun RecordingStudioScreen(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 200.dp, end = 14.dp),
+        )
+
+        ZoomRow(
+            palette = palette,
+            zoomRatio = zoomRatio,
+            onPreset = onZoomPreset,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 376.dp),
         )
 
         Teleprompter(
@@ -330,6 +444,7 @@ private fun RecordingTopBar(
     palette: ScriptCamPalette,
     onClose: () -> Unit,
     timerText: String,
+    qualityLabel: String,
     modifier: Modifier,
 ) {
     Row(
@@ -362,7 +477,89 @@ private fun RecordingTopBar(
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("HD 1080p", color = palette.highlight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(qualityLabel, color = palette.highlight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun CameraRail(
+    palette: ScriptCamPalette,
+    timerLabel: String,
+    timerOn: Boolean,
+    gridOn: Boolean,
+    torchOn: Boolean,
+    exposureOn: Boolean,
+    onTimer: () -> Unit,
+    onGrid: () -> Unit,
+    onTorch: () -> Unit,
+    onExposure: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(
+        modifier = modifier
+            .width(56.dp)
+            .glassSurface(palette, RoundedCornerShape(28.dp))
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        RailButton("Timer", palette, highlighted = timerOn, onClick = onTimer) {
+            Text(
+                timerLabel,
+                color = if (timerOn) palette.accent else palette.text,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        RailButton("Grid", palette, highlighted = gridOn, onClick = onGrid) {
+            Icon(Icons.Default.GridOn, contentDescription = null, tint = if (gridOn) palette.accent else palette.text)
+        }
+        RailButton(if (torchOn) "Torch off" else "Torch on", palette, highlighted = torchOn, onClick = onTorch) {
+            Icon(
+                if (torchOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
+                contentDescription = null,
+                tint = if (torchOn) palette.accent else palette.text,
+            )
+        }
+        RailButton("Exposure", palette, highlighted = exposureOn, onClick = onExposure) {
+            Icon(Icons.Default.LightMode, contentDescription = null, tint = if (exposureOn) palette.accent else palette.text)
+        }
+    }
+}
+
+@Composable
+private fun ZoomRow(
+    palette: ScriptCamPalette,
+    zoomRatio: Float,
+    onPreset: (Float) -> Unit,
+    modifier: Modifier,
+) {
+    Row(
+        modifier = modifier
+            .glassSurface(palette, RoundedCornerShape(20.dp))
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        ZoomLabels.forEachIndexed { index, label ->
+            val target = ZoomValues[index]
+            val selected = abs(zoomRatio - target) < 0.05f
+            Box(
+                modifier = Modifier
+                    .size(width = 46.dp, height = 32.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (selected) palette.accentSoft else Color.Transparent)
+                    .clickable { onPreset(target) }
+                    .semantics { contentDescription = "Zoom $label" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (selected) palette.accent else palette.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }

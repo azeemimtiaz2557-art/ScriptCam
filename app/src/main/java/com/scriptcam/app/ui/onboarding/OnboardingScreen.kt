@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,17 +33,17 @@ import androidx.compose.ui.unit.sp
 import com.scriptcam.app.ui.components.glassSurface
 import com.scriptcam.app.ui.theme.ScriptCamPalette
 
-/** First-launch introduction. Shown once; the user can start right away. */
+/** First-launch introduction. Shown once. The Start button sits at the bottom. */
 @Composable
 fun OnboardingScreen(palette: ScriptCamPalette, onDone: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
-            .padding(horizontal = 24.dp, vertical = 48.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 20.dp, vertical = 24.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(16.dp))
             Text(
                 "Welcome to ScriptCam",
                 color = palette.text,
@@ -55,13 +57,35 @@ fun OnboardingScreen(palette: ScriptCamPalette, onDone: () -> Unit) {
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            FeatureRow(Icons.Default.Description, "Script banayein", "Save your scripts and edit them anytime.", palette)
-            FeatureRow(Icons.Default.Videocam, "Record with the teleprompter", "Set the speed, font size and mirror mode as you like.", palette)
-            FeatureRow(Icons.Default.VideoLibrary, "Manage your videos", "Your recordings appear in the Library, where you can play, share or delete them.", palette)
+        Spacer(Modifier.height(28.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            FeatureRow(
+                Icons.Default.Description,
+                "Create a script",
+                "Save your scripts and edit them anytime.",
+                palette,
+            )
+            FeatureRow(
+                Icons.Default.Videocam,
+                "Record with the teleprompter",
+                "Set speed, font size and mirror mode.",
+                palette,
+            )
+            FeatureRow(
+                Icons.Default.VideoLibrary,
+                "Manage your videos",
+                "Play, share or delete your recordings in the Library.",
+                palette,
+            )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Spacer(Modifier.weight(1f))
+
+        Column(
+            modifier = Modifier.navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(
                 "Camera and microphone permission are needed to record.",
                 color = palette.muted,
@@ -78,7 +102,7 @@ fun OnboardingScreen(palette: ScriptCamPalette, onDone: () -> Unit) {
                     contentColor = palette.onAccent,
                 ),
             ) {
-                Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Start", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -94,8 +118,8 @@ private fun FeatureRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassSurface(palette, RoundedCornerShape(18.dp))
-            .padding(14.dp),
+            .glassSurface(palette, RoundedCornerShape(28.dp))
+            .padding(22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -108,7 +132,7 @@ private fun FeatureRow(
         ) {
             Icon(icon, contentDescription = null, tint = palette.accent)
         }
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column {
             Text(title, color = palette.text, fontWeight = FontWeight.SemiBold)
             Text(body, color = palette.muted, fontSize = 12.sp)
