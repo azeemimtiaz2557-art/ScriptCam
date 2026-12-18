@@ -43,27 +43,27 @@ fun OnboardingScreen(palette: ScriptCamPalette, onDone: () -> Unit) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "ScriptCam mein khush amdeed",
+                "Welcome to ScriptCam",
                 color = palette.text,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "Script likhein, teleprompter se parhein aur camera ke saath record karein.",
+                "Write your script, read it on the teleprompter, and record with the camera.",
                 color = palette.muted,
                 fontSize = 15.sp,
             )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            FeatureRow(Icons.Default.Description, "Script banayein", "Apni script save karein aur kabhi bhi edit karein.", palette)
-            FeatureRow(Icons.Default.Videocam, "Teleprompter se record karein", "Speed, font size aur mirror mode apni marzi se set karein.", palette)
-            FeatureRow(Icons.Default.VideoLibrary, "Videos sambhalein", "Recordings Library mein milengi, jo aap chala, share ya delete kar sakte hain.", palette)
+            FeatureRow(Icons.Default.Description, "Script banayein", "Save your scripts and edit them anytime.", palette)
+            FeatureRow(Icons.Default.Videocam, "Record with the teleprompter", "Set the speed, font size and mirror mode as you like.", palette)
+            FeatureRow(Icons.Default.VideoLibrary, "Manage your videos", "Your recordings appear in the Library, where you can play, share or delete them.", palette)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Camera aur mic ki permission chahiye, taake recording ho sake.",
+                "Camera and microphone permission are needed to record.",
                 color = palette.muted,
                 fontSize = 12.sp,
             )
@@ -78,7 +78,7 @@ fun OnboardingScreen(palette: ScriptCamPalette, onDone: () -> Unit) {
                     contentColor = palette.onAccent,
                 ),
             ) {
-                Text("Shuru karein", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

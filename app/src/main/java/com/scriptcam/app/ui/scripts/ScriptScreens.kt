@@ -71,7 +71,7 @@ fun ScriptsScreen(
         }
         if (filtered.isEmpty()) {
             Text(
-                text = if (scripts.isEmpty()) "Abhi koi script nahi. Naya script banayein." else "Koi script nahi mili.",
+                text = if (scripts.isEmpty()) "No scripts yet. Create a new script." else "No scripts found.",
                 color = palette.muted,
                 fontSize = 13.sp,
             )
@@ -116,7 +116,7 @@ fun ScriptEditor(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.text)
             }
             Text(
-                text = if (script == null) "Naya Script" else "Script Edit",
+                text = if (script == null) "New Script" else "Edit Script",
                 color = palette.text,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,

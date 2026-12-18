@@ -2,6 +2,7 @@ package com.scriptcam.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,6 +109,9 @@ private fun ScriptCamApp() {
     val palette: ScriptCamPalette = if (dark) DarkPalette else LightPalette
 
     var destination by remember { mutableStateOf(Destination.HOME) }
+    BackHandler(enabled = editorOpen || destination != Destination.HOME) {
+        if (editorOpen) editorOpen = false else destination = Destination.HOME
+    }
     var scripts by remember { mutableStateOf(ScriptStore.load(context)) }
     var editingScript by remember { mutableStateOf<Script?>(null) }
     var editorOpen by remember { mutableStateOf(false) }

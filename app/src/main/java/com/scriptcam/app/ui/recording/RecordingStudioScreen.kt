@@ -154,11 +154,11 @@ fun RecordingStudioScreen(
                 activeRecording = null
                 isPaused = false
                 scrolling = false
-                statusText = if (saved) "Video gallery mein save ho gayi" else "Recording save nahi ho saki"
+                statusText = if (saved) "Video saved to gallery" else "Recording could not be saved"
             }
             scrolling = true
         } else {
-            statusText = "Camera abhi ready nahi hai"
+            statusText = "Camera is not ready yet"
         }
     }
 
@@ -176,7 +176,7 @@ fun RecordingStudioScreen(
         when {
             current != null -> current.stop()
             countdown > 0 -> countdown = 0
-            captureState == null -> statusText = "Camera abhi ready nahi hai"
+            captureState == null -> statusText = "Camera is not ready yet"
             else -> countdown = 3
         }
     }
@@ -192,7 +192,7 @@ fun RecordingStudioScreen(
 
     val onSwitchCamera: () -> Unit = {
         if (isRecording) {
-            statusText = "Recording ke dauran camera switch nahi hota"
+            statusText = "Camera cannot be switched while recording"
         } else {
             useFront = !useFront
         }
@@ -227,13 +227,13 @@ fun RecordingStudioScreen(
                 quality = quality,
                 onCaptureReady = { captureState = it },
                 onBindError = { message ->
-                    statusText = "Camera start nahi hua: $message"
+                    statusText = "Camera could not start: $message"
                     if (useFront) useFront = false
                 },
             )
         } else {
             Text(
-                text = "Camera permission chahiye. Yahan tap karein.",
+                text = "Camera permission needed. Tap here.",
                 color = palette.muted,
                 fontSize = 14.sp,
                 modifier = Modifier
@@ -480,7 +480,7 @@ private fun Teleprompter(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = if (scrolling) "Scrolling · $speedLabel" else "Ruka hua · tap karke chalayein",
+                text = if (scrolling) "Scrolling · $speedLabel" else "Paused · tap to start",
                 color = palette.muted,
                 fontSize = 12.sp,
             )

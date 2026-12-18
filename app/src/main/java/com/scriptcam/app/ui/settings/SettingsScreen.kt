@@ -86,7 +86,7 @@ fun SettingsScreen(
 
         SectionTitle("Recording", palette)
         Card(palette) {
-            SwitchRow("Front camera se shuru karein", frontDefault, palette) {
+            SwitchRow("Start with front camera", frontDefault, palette) {
                 frontDefault = it
                 AppPrefs.setBool(context, PrefKeys.FRONT, it)
             }
@@ -121,7 +121,7 @@ fun SettingsScreen(
         }
 
         Text(
-            "Ye settings agli recording mein lagu hongi. Theme choice app band hone ke baad bhi yaad rehti hai.",
+            "These settings apply to the next recording. Your theme choice is remembered after the app is closed.",
             color = palette.muted,
             fontSize = 12.sp,
         )

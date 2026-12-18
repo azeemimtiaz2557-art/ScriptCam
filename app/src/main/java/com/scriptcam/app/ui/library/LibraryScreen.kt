@@ -103,7 +103,7 @@ fun LibraryScreen(palette: ScriptCamPalette) {
     ) {
         Text("Video Library", color = palette.text, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         if (videos.isEmpty()) {
-            Text("Abhi koi recording nahi. Record karein to yahan dikhegi.", color = palette.muted)
+            Text("No recordings yet. Record a video and it will appear here.", color = palette.muted)
             ContentRow(
                 title = "No recordings yet",
                 subtitle = "Start recording to build your library",
@@ -178,7 +178,7 @@ private fun shareVideo(context: Context, uri: Uri) {
         .setType("video/mp4")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    runCatching { context.startActivity(Intent.createChooser(intent, "Video share karein")) }
+    runCatching { context.startActivity(Intent.createChooser(intent, "Share video")) }
 }
 
 private fun formatDate(seconds: Long): String =

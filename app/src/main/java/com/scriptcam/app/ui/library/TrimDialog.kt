@@ -58,17 +58,17 @@ fun TrimDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Video trim aur saaf karein") },
+        title = { Text("Trim and clean video") },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                Text("Shuru: ${"%.1f".format(startSeconds)} s", color = palette.text, fontSize = 14.sp)
+                Text("Start: ${"%.1f".format(startSeconds)} s", color = palette.text, fontSize = 14.sp)
                 Slider(
                     value = startSeconds,
                     onValueChange = { startSeconds = minOf(it, endSeconds - 0.5f).coerceAtLeast(0f) },
                     valueRange = 0f..totalSeconds,
                     enabled = !busy,
                 )
-                Text("Akhir: ${"%.1f".format(endSeconds)} s", color = palette.text, fontSize = 14.sp)
+                Text("End: ${"%.1f".format(endSeconds)} s", color = palette.text, fontSize = 14.sp)
                 Slider(
                     value = endSeconds,
                     onValueChange = { endSeconds = maxOf(it, startSeconds + 0.5f).coerceAtMost(totalSeconds) },
@@ -81,10 +81,10 @@ fun TrimDialog(
                 ) {
                     Checkbox(checked = cleanAudio, onCheckedChange = { cleanAudio = it }, enabled = !busy)
                     Spacer(Modifier.width(6.dp))
-                    Text("Awaaz saaf karein (shor kam karein)", color = palette.text, fontSize = 14.sp)
+                    Text("Clean up audio (reduce noise)", color = palette.text, fontSize = 14.sp)
                 }
                 Text(
-                    "Naya clip ek alag file ke taur par Movies/ScriptCam mein save hoga. Original nahi badlega.",
+                    "The new clip is saved as a separate file in Movies/ScriptCam. The original is not changed.",
                     color = palette.muted,
                     fontSize = 12.sp,
                 )
@@ -104,14 +104,14 @@ fun TrimDialog(
                     ) { ok ->
                         busy = false
                         if (ok) {
-                            Toast.makeText(context, "Nayi video save ho gayi", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "New video saved", Toast.LENGTH_SHORT).show()
                             onSaved()
                         } else {
-                            Toast.makeText(context, "Kaam nahi ho saka", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Could not complete", Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
-            ) { Text(if (busy) "Ho raha hai..." else "Save") }
+            ) { Text(if (busy) "Working..." else "Save") }
         },
         dismissButton = {
             TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }

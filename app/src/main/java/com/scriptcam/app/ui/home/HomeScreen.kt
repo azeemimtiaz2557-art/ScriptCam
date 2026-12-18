@@ -95,7 +95,7 @@ fun HomeScreen(
 
         SectionTitle("My Scripts", palette)
         if (scripts.isEmpty()) {
-            Text("Abhi koi script nahi. Naya script banayein.", color = palette.muted, fontSize = 13.sp)
+            Text("No scripts yet. Create a new script.", color = palette.muted, fontSize = 13.sp)
         } else {
             scripts.take(3).forEach { script ->
                 ScriptRow(
@@ -109,7 +109,7 @@ fun HomeScreen(
 
         SectionTitle("Recent Recordings", palette)
         if (recentVideos.isEmpty()) {
-            Text("Abhi koi recording nahi.", color = palette.muted, fontSize = 13.sp)
+            Text("No recordings yet.", color = palette.muted, fontSize = 13.sp)
         } else {
             recentVideos.take(3).forEach { video ->
                 RecentRow(
