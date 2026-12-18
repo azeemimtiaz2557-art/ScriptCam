@@ -41,14 +41,14 @@ val LightPalette = ScriptCamPalette(
 
 val DarkPalette = ScriptCamPalette(
     isDark = true,
-    background = Color(0xFF000000),
+    background = Color(0xFF05080E),
     surface = Color.White.copy(alpha = 0.07f),
     surfaceStrong = Color(0xFF111827),
     prompterSurface = Color.Black.copy(alpha = 0.5f),
     border = Color.White.copy(alpha = 0.12f),
     text = Color(0xFFFFFFFF),
     muted = Color(0xFFAAB7C8),
-    accent = Color(0xFF4B91E2),
+    accent = Color(0xFF5EA8FF),
     accentSoft = Color(0xFFA9D2FF).copy(alpha = 0.16f),
     onAccent = Color(0xFF000000),
     highlight = Color(0xFFA9D2FF),

@@ -1,5 +1,6 @@
 package com.scriptcam.app.ui.scripts
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,9 +63,10 @@ fun ScriptsScreen(
             placeholder = { Text("Search scripts") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(50),
             singleLine = true,
         )
-        Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onCreate, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Create New Script")
@@ -144,10 +146,12 @@ fun ScriptEditor(
             Button(
                 onClick = { onSave(title.trim().ifEmpty { "Untitled" }, body) },
                 modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(50),
             ) { Text("Save") }
             Button(
                 onClick = { onRecord(title.trim().ifEmpty { "Untitled" }, body) },
                 modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(50),
             ) { Text("Record") }
         }
         if (script != null) {

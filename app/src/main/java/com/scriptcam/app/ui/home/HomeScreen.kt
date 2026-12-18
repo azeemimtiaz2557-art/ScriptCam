@@ -144,7 +144,7 @@ private fun HomeHeader(palette: ScriptCamPalette, onSettings: () -> Unit) {
 
 @Composable
 private fun HeroCard(palette: ScriptCamPalette, onStartRecording: () -> Unit) {
-    val shape = RoundedCornerShape(34.dp)
+    val shape = RoundedCornerShape(28.dp)
     val gradient = if (palette.isDark) {
         listOf(Color(0xFF111827), Color(0xFF080D18))
     } else {
@@ -190,7 +190,7 @@ private fun HeroCard(palette: ScriptCamPalette, onStartRecording: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp),
-                shape = RoundedCornerShape(30.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.accent,
                     contentColor = palette.onAccent,
@@ -217,7 +217,7 @@ private fun ShortcutChip(
     Row(
         modifier = modifier
             .height(52.dp)
-            .glassSurface(palette, RoundedCornerShape(26.dp))
+            .glassSurface(palette, RoundedCornerShape(28.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -38,7 +38,7 @@ fun ContentRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .glassSurface(palette, RoundedCornerShape(18.dp))
+            .glassSurface(palette, RoundedCornerShape(28.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,

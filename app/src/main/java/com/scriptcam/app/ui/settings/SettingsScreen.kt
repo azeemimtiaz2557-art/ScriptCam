@@ -139,7 +139,7 @@ private fun Card(palette: ScriptCamPalette, content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .glassSurface(palette, RoundedCornerShape(22.dp))
+            .glassSurface(palette, RoundedCornerShape(28.dp))
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         content()
